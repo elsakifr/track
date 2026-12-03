@@ -21,6 +21,8 @@ issue ask for.**
 - `packages/config` — shared tsconfig and ESLint presets.
 - `supabase/` — `migrations/`, `functions/` (Deno), `tests/` (pgTAP), `seed.sql`, `config.toml`.
 - `tools/simulator` — replays GPX tracks as simulated runners through `/ingest`.
+- `tests/integration` — tests needing a running local Supabase (`pnpm test:integration`) plus
+  repository consistency checks that run in `pnpm check`.
 
 ## Commands
 
@@ -34,6 +36,8 @@ pnpm --filter @track/<pkg> <script>   # run a script in one workspace
 pnpm db:start | db:reset | db:stop    # local Supabase (Docker)
 pnpm supabase migration new <name>    # create a migration
 pnpm supabase test db                 # run pgTAP tests
+pnpm test:integration                 # concurrency + HTTP tests (needs pnpm db:start)
+pnpm check:functions                  # Deno type-check of Edge Functions (CI runs it)
 ```
 
 Run `pnpm check` before declaring work done. CI also applies all migrations to a fresh database
@@ -56,6 +60,12 @@ versions), not `pnpm add`.
    - Broadcast payloads contain IDs, coordinates and timestamps only — no names or user data.
    - No client role (`anon`, `authenticated`) reads position tables directly; spectators get
      current positions only through the controlled snapshot function (ADR-0009).
+   - Ingest takes the user ID **only from a JWT verified in the Edge Function** — never from
+     client-supplied data. `ingest_positions` is callable only by the service role and verifies
+     device ownership itself.
+   - Participant ownership is one-time: a claimed entry never passes to another user, and a
+     released entry is never claimed again (architecture §5). Corrections create a new entry.
+   - Use synthetic GPS data only until retention and erasure (#23, ADR-0010) are implemented.
    - Any change touching these must include/update pgTAP tests and carry the `security` label.
 3. **Schema changes only via new migrations** in `supabase/migrations/`. Never edit a merged migration.
 4. **Secrets:** the `service_role` key lives only in Edge Function secrets. Never put it in

@@ -34,6 +34,14 @@ jobs:
 
       - run: pnpm turbo run lint typecheck test build
 
+      # Type-checks the Edge Functions (entry points included) with the Deno version of the local
+      # Edge runtime; they are not part of a pnpm workspace.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.1.4
+
+      - run: pnpm check:functions
+
   # Applies every migration to a fresh, isolated database and runs all pgTAP tests (schema,
   # RLS, privileges, privacy). Database only: the tests need no other Supabase service.
   # Uses the Supabase CLI pinned in package.json and local demo keys — no secrets.
@@ -58,3 +66,30 @@ jobs:
 
       # Runs supabase/tests/*.sql with pg_prove; any failing test fails the job.
       - run: pnpm supabase test db
+
+  # Tests that need several database sessions at once (ingest concurrency) and, from the ingest
+  # Edge Function on, HTTP calls against the local stack. Not a required check until it has
+  # proven stable. Synthetic data and local demo keys only — no secrets.
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Starts the services the tests use (database, Auth, API gateway, REST, Edge Functions) and
+      # applies all migrations from scratch; unused services are skipped to save time.
+      - run: >-
+          pnpm supabase start
+          -x studio,imgproxy,storage-api,logflare,vector,supavisor,mailpit,postgres-meta,realtime
+
+      - run: pnpm test:integration
