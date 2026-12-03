@@ -1,0 +1,23 @@
+{
+  "name": "@track/integration-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tests that need a running local Supabase (src/db) plus repository consistency checks (src/static)",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run src/static",
+    "test:integration": "vitest run src/db src/http --testTimeout=30000"
+  },
+  "devDependencies": {
+    "@track/config": "workspace:*",
+    "@track/shared": "workspace:*",
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10.14.0",
+    "pg": "^8.23.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.5"
+  }
+}

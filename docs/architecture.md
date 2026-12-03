@@ -119,18 +119,36 @@ kind in the same contract, added when that integration is built. The pipeline st
 
 ### 4.2 Pipeline (Edge Function `ingest`)
 
-1. **Authenticate the source.** Runner app: Supabase user JWT → participant via
-   `participants.user_id`. Machine sources (simulator now; trackers later): per-device API key,
-   stored hashed in `devices`. The payload cannot claim a participant the caller doesn't own.
+1. **Authenticate the source.** Runner app and simulator: the Edge Function verifies the
+   Supabase user JWT itself (role `authenticated`, not an anonymous session) and takes the user ID
+   **exclusively from that verified token** — never from a header, the body or other
+   client-supplied data, and never assuming that the gateway's JWT check alone proves an
+   authenticated user. The device comes from `X-Track-Device-Id`; the database function
+   `ingest_positions` (callable only by the service role) independently verifies that the device
+   belongs to a participant owned by that user, and derives participant and race from it.
+   Machine sources (later, #19): a per-device key, stored hashed in `devices`. The payload can
+   never choose a participant, race, device or arrival time.
 2. **Validate** against the shared contract. Reject malformed events; accept the rest of the batch.
 3. **Deduplicate** per participant on `event_id` (unique constraint, `on conflict do nothing`).
    Within one batch the first occurrence of an `event_id` is used; an `event_id` already stored
    with different data is rejected as a conflict and the stored event is kept.
-4. **Normalize and store**: insert into `position_events`; upsert `latest_positions` only if the
-   event is newer than what is stored (late backfilled events must not move a runner backwards).
-5. **Publish** according to the participant's visibility (§6).
+4. **Check and store** (database function `ingest_positions`, one transaction): rate limit per
+   device, the race's upload deadline (`upload_closes_after`, default 24 h) and per-event rules
+   (`source_mismatch`, `future` more than 5 min ahead, `outside_window`); then insert into
+   `position_events` with server-derived participant, race, device and `received_at`. A trigger
+   moves `latest_positions` forward only when an event is newer than the stored one (late
+   backfilled events never move a runner backwards).
+5. **Publish** according to the participant's visibility (§6). _Not part of ingest v1 (#9):
+   publishing is added together with the channel policies (#8); until then spectators read
+   current positions through `get_race_snapshot`._
 6. **Respond** with one result per submitted event, identified by its index in the batch
    (§4.5). The client deletes only events whose result is `accepted` or `duplicate`.
+
+**Rate limits (per device):** at most 30 requests and 6,000 events per minute, counted in the
+database in the same transaction as the insert (429 with `Retry-After` beyond that). This protects
+the database from a single misbehaving device. It is **not** a complete defense against
+excessive API traffic: unauthenticated floods, many devices at once and other endpoints rely on
+the platform's own limits, which must be reviewed before public events.
 
 ### 4.3 Adding a new source
 
@@ -159,7 +177,10 @@ Every on-device source — the phone app through `packages/tracking-client`, and
 watch apps — follows the same rules, so no source loses or duplicates positions:
 
 1. **Persist first.** Each fix is stored in a durable local queue before any upload attempt.
-2. **Batch.** Upload the oldest queued events in batches of 1–`MAX_BATCH_SIZE` (500).
+2. **Batch.** Upload the oldest queued events in batches of 1–`MAX_BATCH_SIZE` (500). Use the
+   full 500 when catching up: smaller batches reach the request limit (30/min) before the event
+   limit (6,000/min) and double the catch-up time. Upload on a **timer** (about every 5 s), not
+   once per fix — uploading per fix at 1 Hz would exceed the request limit during a live race.
 3. **Act on each result.** The response has one result per submitted event, by index (§4.5).
    An event whose result is `accepted` or `duplicate` is acknowledged and deleted from the queue.
    A response that does not match the contract — or does not cover every submitted index — is
@@ -224,6 +245,24 @@ Defined in `packages/shared/src/ingest-response.ts` (the source of truth; this i
 | 429  | `rate_limited` (with `Retry-After`)       | Wait at least `Retry-After`, then retry |
 | 500  | `internal`                                | Retry with backoff                      |
 
+A 401 can also come from the API gateway (missing or malformed token) with the gateway's own body
+instead of the error shape above; sources act on the HTTP status.
+
+**Time limits** (one place to keep consistent):
+
+| Limit                            | Value  | Where                                          |
+| -------------------------------- | ------ | ---------------------------------------------- |
+| Lock wait in `ingest_positions`  | 5 s    | `lock_timeout` on the function → retryable 500 |
+| Auth check                       | 5 s    | Edge Function (`AUTH_TIMEOUT_MS`)              |
+| Database call                    | 15 s   | Edge Function (`DATABASE_TIMEOUT_MS`)          |
+| Source's HTTP transport (future) | ≥ 30 s | Must exceed 5 s + 15 s plus network overhead   |
+
+No `statement_timeout` is set on `ingest_positions`: Postgres arms that timer when the outer
+statement starts, so a function-level setting has no effect (verified). The work per request is
+bounded instead — at most 500 events (a full batch takes about 0.2 s locally) and lock waits of
+at most 5 s. If the Edge Function gives up first, the database may still finish; a retry is then
+answered with `duplicate`, so nothing is stored twice.
+
 **Responses never contain submitted values.** Rejection reasons are the fixed texts in
 `REJECTION_REASONS`, except for `invalid`, whose reason is built with `describeValidationIssues()`
 from the contract's value-free validation issues. Error messages are value-free in the same way.
@@ -244,7 +283,24 @@ organizations ─┐
 
 - **races**: name, start/end time, timezone, `is_published`, `retention_days` (default 30).
 - **participants**: `race_id`, `bib`, `display_name`, `user_id` (nullable until claimed),
-  `visibility` (`public` | `private`, **default `private`**), consent timestamp.
+  `visibility` (`public` | `private`, **default `private`**), consent timestamp,
+  `ownership_released_at`. The row is the organizer's **race roster entry**; the user who claims
+  it owns it **once**:
+  - never claimed → can be claimed once; claimed → can never pass to another user or be
+    unclaimed; released (the owner's account was deleted) → can never be claimed again.
+  - A released entry stays in the roster for the organizer (bib, name, result management), but
+    its devices, GPS history and private access never pass to anyone, and its positions are shown
+    to nobody.
+  - **Ordering guarantee with uploads:** `ingest_positions` locks the device and participant
+    rows `FOR SHARE` for the whole upload transaction. An upload that starts first commits before
+    a concurrent account deletion (or device revocation) can complete; one that arrives during a
+    deletion or revocation waits, re-checks ownership after it commits and is refused. No position
+    can be committed after an account deletion or device revocation has completed. The shared
+    lock does not block other uploads of the same or other participants.
+  - **Correcting a wrongly claimed bib** (future admin process, not built yet): delete or retire
+    the wrong entry and create a **new** participant row for the right user. The new entry gets
+    new devices and no history; nothing of the old entry's devices, positions or private access
+    is transferred.
 - **devices**: a registered source (phone app, watch, simulator, vendor relay) belonging to one
   participant; `source_type`, hashed credential, revocable. A participant can have several
   devices (ADR-0008).
@@ -330,6 +386,14 @@ Security is tested, not assumed:
   job. `latest_positions` and race results may be kept in aggregated/anonymized form.
 - Supabase projects are hosted in an **EU region**.
 - Participants can request deletion of their data (handled manually in the MVP, documented process).
+- **Account deletion, explicit erasure requests and ordinary race-data retention are different
+  cases and may need different handling.** The default retention period (30 days) is **not**
+  permission to keep identifiable GPS data after an account has been deleted or erasure has been
+  requested. Today, when account deletion releases an entry (§5), its positions become
+  unreachable but remain stored; the final policy (what is erased when, and what may remain as
+  anonymized aggregates) is decided in ADR-0010 and implemented with retention in #23.
+- **Until those mechanisms are implemented and tested, only synthetic GPS data is used** in
+  development and testing — no real participant locations.
 
 ## 7. Real-time delivery and latency
 
@@ -419,3 +483,4 @@ results (M5), without client changes:
 | Default visibility (`private`) vs organizer expectations                 | Revisit with first organizer; default stays privacy-preserving   |
 | Which watches can send live positions without a phone, and on what terms | Feasibility spike before M6 (ADR-0008)                           |
 | Stationary devices go silent; silence looks like a failure               | "Last seen" in the spectator UI; no heartbeat requirement (§4.4) |
+| Excessive API traffic beyond per-device database limits                  | Platform limits; review before public events (§4.2)              |

@@ -96,19 +96,39 @@ pnpm db:stop
 
 Studio runs at http://127.0.0.1:54323. Put the printed API URL and anon key in the `.env.local` files.
 
+`pnpm db:start` also serves the Edge Functions in `supabase/functions/` at
+`http://127.0.0.1:54321/functions/v1/<name>`. **If a changed function is not picked up** (file
+changes are not always detected through Docker on macOS), restart the Edge runtime:
+
+```sh
+docker restart supabase_edge_runtime_track   # reloads all functions
+```
+
+A **new** function, or a changed `supabase/config.toml`, needs `pnpm db:stop && pnpm db:start`.
+
+**Tests that need the local stack**
+
+```sh
+pnpm supabase test db     # pgTAP tests (database, RLS, ingest)
+pnpm test:integration     # concurrency and HTTP tests against the running stack
+pnpm check:functions      # Deno type-check of the Edge Functions (requires Deno)
+```
+
 ## Scripts
 
-| Command           | Description                                         |
-| ----------------- | --------------------------------------------------- |
-| `pnpm check`      | Everything CI runs (format, lint, typecheck, test)  |
-| `pnpm lint`       | ESLint in all workspaces                            |
-| `pnpm typecheck`  | TypeScript in all workspaces                        |
-| `pnpm test`       | Tests in all workspaces                             |
-| `pnpm build`      | Build all buildable workspaces                      |
-| `pnpm format`     | Format the repository with Prettier                 |
-| `pnpm dev:web`    | Start the web app                                   |
-| `pnpm dev:mobile` | Start the Expo dev server                           |
-| `pnpm db:*`       | Local Supabase (`start`, `stop`, `reset`, `status`) |
+| Command                 | Description                                         |
+| ----------------------- | --------------------------------------------------- |
+| `pnpm check`            | Everything CI runs (format, lint, typecheck, test)  |
+| `pnpm lint`             | ESLint in all workspaces                            |
+| `pnpm typecheck`        | TypeScript in all workspaces                        |
+| `pnpm test`             | Tests in all workspaces                             |
+| `pnpm build`            | Build all buildable workspaces                      |
+| `pnpm format`           | Format the repository with Prettier                 |
+| `pnpm dev:web`          | Start the web app                                   |
+| `pnpm dev:mobile`       | Start the Expo dev server                           |
+| `pnpm db:*`             | Local Supabase (`start`, `stop`, `reset`, `status`) |
+| `pnpm test:integration` | Concurrency and HTTP tests (needs `pnpm db:start`)  |
+| `pnpm check:functions`  | Deno type-check of the Edge Functions (needs Deno)  |
 
 ## Documentation
 
