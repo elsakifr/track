@@ -231,7 +231,9 @@ select is(
   'latest_positions takes the newest position from any of the participant''s devices'
 );
 select is(
-  (select count(*)::int from public.latest_positions),
+  -- Only this test's fixtures (other data, e.g. the local demo, may exist in the database).
+  (select count(*)::int from public.latest_positions
+   where participant_id::text like '00000000-0000-0000-0000-0000000000b_'),
   2,
   'latest_positions has one row per participant with positions'
 );

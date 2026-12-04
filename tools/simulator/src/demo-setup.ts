@@ -14,37 +14,8 @@
  * The service-role key is read at run time from the local CLI, used only for these local
  * requests and never printed or stored.
  */
-import { execFileSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import {
-  assertLocalUrl,
-  DEMO_RACE_ID,
-  DEMO_RUNNER_COUNT,
-  demoRunners,
-  localAdminClient,
-} from './demo.ts';
-
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-
-function localStack(): { url: string; serviceRoleKey: string } {
-  let status: { API_URL?: string; SERVICE_ROLE_KEY?: string };
-  try {
-    status = JSON.parse(
-      execFileSync(join(repoRoot, 'node_modules/.bin/supabase'), ['status', '-o', 'json'], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }),
-    ) as typeof status;
-  } catch {
-    throw new Error('Local Supabase is not running. Start it with `pnpm db:start`.');
-  }
-  if (!status.API_URL || !status.SERVICE_ROLE_KEY) throw new Error('Unexpected `supabase status`.');
-  assertLocalUrl(status.API_URL);
-  return { url: status.API_URL, serviceRoleKey: status.SERVICE_ROLE_KEY };
-}
+import { DEMO_RACE_ID, DEMO_RUNNER_COUNT, demoRunners, localAdminClient } from './demo.ts';
+import { localStack } from './local-stack.ts';
 
 async function main(): Promise<void> {
   const { url, serviceRoleKey } = localStack();

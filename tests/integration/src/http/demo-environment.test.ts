@@ -317,11 +317,28 @@ describe('privacy through get_race_snapshot', () => {
 
 describe('cleanup isolation', () => {
   it('removes only the test positions and restores positions sent by other processes', async () => {
-    // Stand-in for a running simulator: an older position for runner 3, not created by the tests
-    // above. Runner 4 has only the test position.
     const [r3, r4] = [RUNNERS[2]!, RUNNERS[3]!];
-    const other = await upload(r3, tokens.get(3)!, 2 * TEST_POSITION_AGE_MS);
+    // Stand-in for another process (e.g. a simulator): an older position for runner 3.
+    const other = await upload(r3, tokens.get(3)!, 60_000);
     otherEvents.push(other);
+    // The test's own positions, newest for both runners (newer than any earlier simulator run).
+    const mine = [await upload(r3, tokens.get(3)!, 0), await upload(r4, tokens.get(4)!, 0)];
+    uploadedEvents.push(...mine);
+
+    const latestOf = async () =>
+      (
+        await pool.query<{ participant_id: string; latest: string | null; newest: string | null }>(
+          `select p.id as participant_id,
+                  (select event_id::text from public.latest_positions l
+                    where l.participant_id = p.id) as latest,
+                  (select event_id::text from public.position_events e where e.participant_id = p.id
+                    order by recorded_at desc, received_at desc, id desc limit 1) as newest
+             from public.participants p where p.id = any($1) order by p.id`,
+          [[r3.participant, r4.participant]],
+        )
+      ).rows;
+    // Precondition: the test's positions are the current ones, so the cleanup has to restore.
+    expect((await latestOf()).map((r) => r.latest)).toEqual(mine);
 
     await removePositions(uploadedEvents);
 
@@ -330,10 +347,9 @@ describe('cleanup isolation', () => {
       [[...uploadedEvents, other]],
     );
     expect(events.rows.map((r) => r.event_id)).toEqual([other]);
-    const latest = await pool.query<{ participant_id: string; event_id: string }>(
-      'select participant_id, event_id from public.latest_positions where participant_id = any($1)',
-      [[r3.participant, r4.participant]],
-    );
-    expect(latest.rows).toEqual([{ participant_id: r3.participant, event_id: other }]);
+    // Each runner's current position is now its newest remaining one: `other` (or a newer
+    // position from another process) for runner 3; for runner 4 whatever else it has, or none.
+    for (const row of await latestOf()) expect(row.latest).toBe(row.newest);
+    expect((await latestOf())[0]!.latest).not.toBeNull();
   });
 });
