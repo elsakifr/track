@@ -106,6 +106,23 @@ docker restart supabase_edge_runtime_track   # reloads all functions
 
 A **new** function, or a changed `supabase/config.toml`, needs `pnpm db:stop && pnpm db:start`.
 
+**Local demo environment** (synthetic data, local only)
+
+```sh
+pnpm db:reset       # applies supabase/seed.sql: demo race, 20 participants, 20 devices
+pnpm demo:setup     # creates the 20 demo accounts, claims their entries, makes the race live now
+```
+
+The seed creates a published demo race with 20 synthetic runners (01–15 public, 16–20 private),
+each with one simulator device. `pnpm demo:setup` creates one account per runner through the Auth
+Admin API (`runner-01@demo.track.test` … `runner-20@demo.track.test`, password
+`local-demo-runner-01` … `-20`) and lets it claim its entry. Running it again changes nothing
+except moving the race window forward (run it again when the race is no longer live, about 8 h
+after setup). It reads the local stack's keys from `supabase status` and refuses any non-local
+URL. **These accounts and passwords are public and local-only: never apply `seed.sql` or run the
+setup against a hosted project.** The synthetic course for the simulator is generated in
+`tools/simulator/src/course.ts`.
+
 **Tests that need the local stack**
 
 ```sh
@@ -127,6 +144,7 @@ pnpm check:functions      # Deno type-check of the Edge Functions (requires Deno
 | `pnpm dev:web`          | Start the web app                                   |
 | `pnpm dev:mobile`       | Start the Expo dev server                           |
 | `pnpm db:*`             | Local Supabase (`start`, `stop`, `reset`, `status`) |
+| `pnpm demo:setup`       | Local demo accounts and live demo race (see above)  |
 | `pnpm test:integration` | Concurrency and HTTP tests (needs `pnpm db:start`)  |
 | `pnpm check:functions`  | Deno type-check of the Edge Functions (needs Deno)  |
 

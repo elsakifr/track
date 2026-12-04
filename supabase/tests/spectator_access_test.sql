@@ -8,6 +8,10 @@ select plan(33);
 -- Fixtures (as the database owner). Times are relative to now(), which is fixed within the
 -- transaction.
 -- ---------------------------------------------------------------------------------------------
+-- Isolation from other data in the database (e.g. the local demo seed): within this rolled-back
+-- transaction no other race is published, so the exact-set checks below see only fixtures.
+update public.races set is_published = false where is_published;
+
 insert into auth.users (id, email)
 values
   ('00000000-0000-0000-0000-0000000000e1', 'public-runner@example.test'),
@@ -54,17 +58,20 @@ values
   ('00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-0000000000a5', '1',
    'Public, race soon with wide window', null, 'public');
 
--- One device and one position per participant.
+-- One device and one position per fixture participant (other rows, e.g. the local demo seed,
+-- are left alone).
 insert into public.devices (id, participant_id, source_type)
 select ('00000000-0000-0000-0000-0000000000c' || substr(p.id::text, 36, 1))::uuid, p.id, 'simulator'
-from public.participants p;
+from public.participants p
+where p.race_id::text like '00000000-0000-0000-0000-0000000000a_';
 
 insert into public.position_events (
   participant_id, race_id, device_id, source_type, event_id, contract_version, recorded_at, lat, lon
 )
 select d.participant_id, p.race_id, d.id, d.source_type, gen_random_uuid(), 1,
        now() - interval '1 minute', 59.3, 18.05
-from public.devices d join public.participants p on p.id = d.participant_id;
+from public.devices d join public.participants p on p.id = d.participant_id
+where p.race_id::text like '00000000-0000-0000-0000-0000000000a_';
 
 -- ---------------------------------------------------------------------------------------------
 -- Privileges (catalog): what clients are allowed to do at all
