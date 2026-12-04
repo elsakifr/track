@@ -14,6 +14,13 @@ export { parseUploadOutcome } from './transport.ts';
 export type { RejectedInBatch, Transport, UploadOutcome } from './transport.ts';
 export { DEFAULT_BACKOFF } from './backoff.ts';
 export type { BackoffOptions } from './backoff.ts';
+export {
+  createHttpTransport,
+  MAX_RETRY_AFTER_MS,
+  MIN_HTTP_TIMEOUT_MS,
+  parseRetryAfter,
+} from './http-transport.ts';
+export type { FetchLike, HttpResponseLike, HttpTransportOptions } from './http-transport.ts';
 export { Uploader } from './uploader.ts';
 export type {
   FlushOutcome,

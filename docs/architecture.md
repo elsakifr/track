@@ -250,12 +250,12 @@ instead of the error shape above; sources act on the HTTP status.
 
 **Time limits** (one place to keep consistent):
 
-| Limit                            | Value  | Where                                          |
-| -------------------------------- | ------ | ---------------------------------------------- |
-| Lock wait in `ingest_positions`  | 5 s    | `lock_timeout` on the function → retryable 500 |
-| Auth check                       | 5 s    | Edge Function (`AUTH_TIMEOUT_MS`)              |
-| Database call                    | 15 s   | Edge Function (`DATABASE_TIMEOUT_MS`)          |
-| Source's HTTP transport (future) | ≥ 30 s | Must exceed 5 s + 15 s plus network overhead   |
+| Limit                           | Value          | Where                                                                                             |
+| ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------- |
+| Lock wait in `ingest_positions` | 5 s            | `lock_timeout` on the function → retryable 500                                                    |
+| Auth check                      | 5 s            | Edge Function (`AUTH_TIMEOUT_MS`)                                                                 |
+| Database call                   | 15 s           | Edge Function (`DATABASE_TIMEOUT_MS`)                                                             |
+| Source's HTTP transport         | 30 s (minimum) | `createHttpTransport` in `packages/tracking-client`; must exceed 5 s + 15 s plus network overhead |
 
 No `statement_timeout` is set on `ingest_positions`: Postgres arms that timer when the outer
 statement starts, so a function-level setting has no effect (verified). The work per request is

@@ -1,8 +1,8 @@
 /**
  * The transport sends one batch to the server and reports what happened as a normalized
  * outcome. The uploader only knows these outcomes; everything HTTP-specific (URL,
- * authentication, status codes, headers, timeouts) belongs to a transport implementation. The
- * HTTP transport for `/ingest` follows once its response format is defined (#9).
+ * authentication, status codes, headers, timeouts) belongs to a transport implementation, such
+ * as the HTTP transport for the `ingest` Edge Function (http-transport.ts).
  */
 import type { PositionEvent } from '@track/shared';
 
