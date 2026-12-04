@@ -112,6 +112,7 @@ A **new** function, or a changed `supabase/config.toml`, needs `pnpm db:stop && 
 pnpm db:reset       # applies supabase/seed.sql: demo race, 20 participants, 20 devices
 pnpm demo:setup     # creates the 20 demo accounts, claims their entries, makes the race live now
 pnpm demo:simulate  # moves the 20 runners and uploads through ingest (Ctrl+C stops gracefully)
+pnpm dev:web        # live map at http://localhost:5173 (needs apps/web/.env.local, see below)
 ```
 
 The seed creates a published demo race with 20 synthetic runners (01–15 public, 16–20 private),
@@ -132,6 +133,17 @@ positions, backlog and upload results; it never prints tokens, passwords or coor
 uploads what is queued and stops (press twice to force); `--duration <seconds>` stops on its own
 and `--json` adds the final statistics as one JSON line. It refuses non-local URLs. The upload
 delay it reports (recorded → acknowledged by ingest) is not the map latency; #13 measures that.
+
+**Live map.** Copy `apps/web/.env.example` to `apps/web/.env.local` and set
+`VITE_SUPABASE_ANON_KEY` to the anon key from `pnpm db:status` (`VITE_SUPABASE_URL` and
+`VITE_DEMO_RACE_ID` are already set for the local demo). Never put a service-role or secret key in
+a `VITE_` variable: it would ship to every browser, and the app refuses to start with one. With the
+simulator running, `pnpm dev:web` shows the 15 public runners moving (the 5 private runners are
+never returned to an anonymous spectator). The map signs in anonymously once, then polls
+`get_race_snapshot` every 3 s; if requests fail it keeps the last positions, shows
+"Reconnecting…" with the age of the last update and retries (6 s, 12 s, 24 s, at most 30 s).
+Map data © OpenStreetMap contributors; the public OSM tile servers are fine for local demos, not
+for production use.
 
 **Tests that need the local stack**
 

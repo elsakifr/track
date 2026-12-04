@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@track/shared": "workspace:*",
+    "maplibre-gl": "6.19.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

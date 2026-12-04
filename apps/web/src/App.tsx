@@ -1,12 +1,20 @@
 import { CONTRACT_VERSION } from '@track/shared';
+import { useMemo } from 'react';
 
-// M0 placeholder. Race page, runner search and live map arrive in M2 (docs/roadmap.md).
+import { readConfig } from './config';
+import { LiveMap } from './LiveMap';
+
+// M1: one live map of the demo race (#12). Race page, runner search and follow arrive in M2.
 export function App() {
-  return (
-    <main className="placeholder">
-      <h1>Track</h1>
-      <p>Real-time tracking for endurance events.</p>
-      <p className="meta">Spectator app scaffold · contract v{CONTRACT_VERSION}</p>
-    </main>
-  );
+  const config = useMemo(() => readConfig(import.meta.env), []);
+  if (typeof config === 'string') {
+    return (
+      <main className="placeholder">
+        <h1>Track</h1>
+        <p>{config}</p>
+        <p className="meta">Spectator app · contract v{CONTRACT_VERSION}</p>
+      </main>
+    );
+  }
+  return <LiveMap config={config} />;
 }

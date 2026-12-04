@@ -25,3 +25,38 @@ body {
   opacity: 0.6;
   font-size: 0.875rem;
 }
+
+.live-map {
+  position: fixed;
+  inset: 0;
+}
+
+.live-map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.live-map-status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 92%);
+  color: #111;
+  font-size: 0.875rem;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+
+.live-map-status.is-reconnecting {
+  background: #fff4d6;
+}
+
+.runner-marker {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #e4572e;
+  box-shadow: 0 0 2px rgb(0 0 0 / 60%);
+}

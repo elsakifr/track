@@ -3,5 +3,9 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "../../supabase/functions/ingest/handler.ts"]
+  "include": [
+    "src",
+    "../../supabase/functions/ingest/handler.ts",
+    "../../apps/web/src/spectator-api.ts"
+  ]
 }
