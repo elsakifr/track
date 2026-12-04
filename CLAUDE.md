@@ -20,7 +20,8 @@ issue ask for.**
 - `packages/tracking-client` — platform-neutral offline queue + uploader (storage injected).
 - `packages/config` — shared tsconfig and ESLint presets.
 - `supabase/` — `migrations/`, `functions/` (Deno), `tests/` (pgTAP), `seed.sql`, `config.toml`.
-- `tools/simulator` — replays GPX tracks as simulated runners through `/ingest`.
+- `tools/simulator` — simulated runners on a synthetic course through `/ingest`, plus the local
+  demo setup (`pnpm demo:setup`).
 - `tests/integration` — tests needing a running local Supabase (`pnpm test:integration`) plus
   repository consistency checks that run in `pnpm check`.
 
@@ -36,6 +37,7 @@ pnpm --filter @track/<pkg> <script>   # run a script in one workspace
 pnpm db:start | db:reset | db:stop    # local Supabase (Docker)
 pnpm supabase migration new <name>    # create a migration
 pnpm supabase test db                 # run pgTAP tests
+pnpm demo:setup                       # local demo: 20 accounts claim the seeded runners (local only)
 pnpm test:integration                 # concurrency + HTTP tests (needs pnpm db:start)
 pnpm check:functions                  # Deno type-check of Edge Functions (CI runs it)
 ```

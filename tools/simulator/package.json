@@ -2,7 +2,7 @@
   "name": "@track/simulator",
   "version": "0.0.0",
   "private": true,
-  "description": "Replays GPX tracks as simulated runners for development and load testing",
+  "description": "Simulated runners for development and load testing, plus the local demo setup",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
