@@ -172,6 +172,9 @@ importers:
       '@track/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@track/tracking-client':
+        specifier: workspace:*
+        version: link:../../packages/tracking-client
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2

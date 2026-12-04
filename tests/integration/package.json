@@ -13,6 +13,7 @@
   "devDependencies": {
     "@track/config": "workspace:*",
     "@track/shared": "workspace:*",
+    "@track/tracking-client": "workspace:*",
     "@types/node": "^24.19.2",
     "@types/pg": "^8.23.1",
     "eslint": "^10.14.0",
