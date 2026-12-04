@@ -39,6 +39,7 @@ pnpm supabase migration new <name>    # create a migration
 pnpm supabase test db                 # run pgTAP tests
 pnpm demo:setup                       # local demo: 20 accounts claim the seeded runners (local only)
 pnpm demo:simulate                    # local demo: 20 runners upload through ingest (Ctrl+C stops)
+pnpm demo:verify                      # end-to-end demo check in headless Chrome (needs Chrome)
 pnpm test:integration                 # concurrency + HTTP tests (needs pnpm db:start)
 pnpm check:functions                  # Deno type-check of Edge Functions (CI runs it)
 ```

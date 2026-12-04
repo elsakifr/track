@@ -113,6 +113,7 @@ pnpm db:reset       # applies supabase/seed.sql: demo race, 20 participants, 20 
 pnpm demo:setup     # creates the 20 demo accounts, claims their entries, makes the race live now
 pnpm demo:simulate  # moves the 20 runners and uploads through ingest (Ctrl+C stops gracefully)
 pnpm dev:web        # live map at http://localhost:5173 (needs apps/web/.env.local, see below)
+pnpm demo:verify    # end-to-end check of all of the above in headless Chrome (see below)
 ```
 
 The seed creates a published demo race with 20 synthetic runners (01–15 public, 16–20 private),
@@ -145,6 +146,20 @@ never returned to an anonymous spectator). The map signs in anonymously once, th
 Map data © OpenStreetMap contributors; the public OSM tile servers are fine for local demos, not
 for production use.
 
+**End-to-end verification.** `pnpm demo:verify` (needs `pnpm db:start` and Google Chrome; set
+`CHROME_PATH` if it is not in the default place) runs `demo:setup`, the simulator, the web app
+on port 5174 and headless Chrome, and checks for 180 s (`--duration`): all 20 runners upload; every
+snapshot the browser receives and every map marker is exactly the 15 public runners, never a
+private one; markers keep moving without a reload; a 15 s snapshot outage keeps the markers, shows
+"Reconnecting" and recovers. It measures latency from each fix's `recorded_at` to the map
+poller's `firstSeenAt` (development builds record these on `window.__trackObservations`). Only
+fixes the browser actually observed are measured: the snapshot shows each runner's latest fix,
+so most fixes are superseded before any poll, which is expected. It also reports displayed-position age — how old a shown position
+becomes before the next update replaces it (about one upload interval plus one poll) — which is
+what "how far behind the map is" means; first-seen latency is how quickly a new fix appears. It
+exits non-zero if any check fails, including p95 first-seen latency ≥ 10 s or too few
+observations; `--json` adds the full report.
+
 **Tests that need the local stack**
 
 ```sh
@@ -168,6 +183,7 @@ pnpm check:functions      # Deno type-check of the Edge Functions (requires Deno
 | `pnpm db:*`             | Local Supabase (`start`, `stop`, `reset`, `status`) |
 | `pnpm demo:setup`       | Local demo accounts and live demo race (see above)  |
 | `pnpm demo:simulate`    | Local 20-runner simulator (see above)               |
+| `pnpm demo:verify`      | End-to-end demo verification in headless Chrome     |
 | `pnpm test:integration` | Concurrency and HTTP tests (needs `pnpm db:start`)  |
 | `pnpm check:functions`  | Deno type-check of the Edge Functions (needs Deno)  |
 

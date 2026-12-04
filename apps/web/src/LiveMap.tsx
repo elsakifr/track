@@ -8,6 +8,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { WebConfig } from './config';
+import { observationRecorder } from './dev-observations';
 import { diffMarkers } from './markers';
 import type { LngLat } from './markers';
 import { createSnapshotPoller } from './snapshot-poller';
@@ -88,14 +89,20 @@ export function LiveMap({ config }: { config: WebConfig }) {
 
     const markers = new Map<string, Marker>();
     const shown = new Map<string, LngLat>();
+    // Development only: first-seen times for the latency measurement (#13, `pnpm demo:verify`).
+    const recordObservations = import.meta.env.DEV
+      ? observationRecorder((window.__trackObservations ??= []))
+      : undefined;
     const poller = createSnapshotPoller({
       fetchSnapshot: (signal) => api.getSnapshot(config.raceId, signal),
       onUpdate: (next) => {
         setState(next);
+        recordObservations?.(next);
         const changes = diffMarkers(shown, next.positions);
         for (const p of changes.add) {
           const dot = document.createElement('div');
           dot.className = 'runner-marker';
+          dot.dataset.participantId = p.id; // already in the snapshot; used by `pnpm demo:verify`
           markers.set(p.id, new Marker({ element: dot }).setLngLat([p.lon, p.lat]).addTo(map));
           shown.set(p.id, p);
         }
