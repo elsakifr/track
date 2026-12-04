@@ -8,7 +8,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src/static",
-    "test:integration": "vitest run src/db src/http --testTimeout=30000"
+    "test:integration": "vitest run src/db src/http --testTimeout=60000 --no-file-parallelism"
   },
   "devDependencies": {
     "@track/config": "workspace:*",

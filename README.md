@@ -111,6 +111,7 @@ A **new** function, or a changed `supabase/config.toml`, needs `pnpm db:stop && 
 ```sh
 pnpm db:reset       # applies supabase/seed.sql: demo race, 20 participants, 20 devices
 pnpm demo:setup     # creates the 20 demo accounts, claims their entries, makes the race live now
+pnpm demo:simulate  # moves the 20 runners and uploads through ingest (Ctrl+C stops gracefully)
 ```
 
 The seed creates a published demo race with 20 synthetic runners (01–15 public, 16–20 private),
@@ -122,6 +123,15 @@ after setup). It reads the local stack's keys from `supabase status` and refuses
 URL. **These accounts and passwords are public and local-only: never apply `seed.sql` or run the
 setup against a hosted project.** The synthetic course for the simulator is generated in
 `tools/simulator/src/course.ts`.
+
+`pnpm demo:simulate` signs in as each of the 20 demo runners and moves them along the course at
+fixed, different speeds: one position per runner per second, uploaded about every five seconds
+through the tracking-client (queue, uploader, HTTP transport) to the local `ingest` function, like
+a real GPS source. Every five seconds it prints active runners, generated and acknowledged
+positions, backlog and upload results; it never prints tokens, passwords or coordinates. Ctrl+C
+uploads what is queued and stops (press twice to force); `--duration <seconds>` stops on its own
+and `--json` adds the final statistics as one JSON line. It refuses non-local URLs. The upload
+delay it reports (recorded → acknowledged by ingest) is not the map latency; #13 measures that.
 
 **Tests that need the local stack**
 
@@ -145,6 +155,7 @@ pnpm check:functions      # Deno type-check of the Edge Functions (requires Deno
 | `pnpm dev:mobile`       | Start the Expo dev server                           |
 | `pnpm db:*`             | Local Supabase (`start`, `stop`, `reset`, `status`) |
 | `pnpm demo:setup`       | Local demo accounts and live demo race (see above)  |
+| `pnpm demo:simulate`    | Local 20-runner simulator (see above)               |
 | `pnpm test:integration` | Concurrency and HTTP tests (needs `pnpm db:start`)  |
 | `pnpm check:functions`  | Deno type-check of the Edge Functions (needs Deno)  |
 

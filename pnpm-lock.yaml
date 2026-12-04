@@ -195,6 +195,13 @@ importers:
         version: 5.0.5(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(terser@5.51.2))
 
   tools/simulator:
+    dependencies:
+      '@track/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@track/tracking-client':
+        specifier: workspace:*
+        version: link:../../packages/tracking-client
     devDependencies:
       '@track/config':
         specifier: workspace:*

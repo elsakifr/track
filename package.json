@@ -22,6 +22,7 @@
     "db:reset": "supabase db reset",
     "db:status": "supabase status",
     "demo:setup": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/simulator/src/demo-setup.ts",
+    "demo:simulate": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/simulator/src/simulate.ts",
     "test:integration": "pnpm --filter @track/integration-tests test:integration",
     "check:functions": "deno check --frozen --config supabase/functions/ingest/deno.json supabase/functions/ingest/index.ts supabase/functions/ingest/handler.ts"
   },
